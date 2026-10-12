@@ -1,7 +1,6 @@
 # Grammar Definition 
 ## tokens
- - operadores = {"+","-","/","*","=" , "==" , "." , "!=" , ">" , "<" , "<=" , ">=" , "%" }
- - literals = { "{" , "}", "(",")",";", "," , "digits+"}
- - keywords = {func , if , while , for , if , else , return , bool , string, float ,true , false}
+ - literals = { "{" , "}", "(",")",";", "," , "+","-","/","*","=" , "==" , "." , "!=" , ">" , "<" , "<=" , ">=" , "%" }
+ - keywords = {func , if , while , for , if , else , return , true , false , let}
  - digits = {[0-9]}
- - identifier = {[a-zA-Z]+}
+ - identifier = {[a-zA-Z][a-zA-Z0-9]+}
