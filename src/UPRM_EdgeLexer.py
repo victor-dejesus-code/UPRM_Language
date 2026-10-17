@@ -1,18 +1,18 @@
 import ply.lex as lex
-#from ply.lex import TOKEN
 
 class UPRM_EdgeLexer():
 
     def __init__(self):
         # keywords to handle identifier problem
         self.keywords = {'if' : 'IF','else' : 'ELSE','while' : 'WHILE','func' :'FUNC' ,
-        'let' : 'LET','return':'RETURN','true' : 'BOOL','false' : 'BOOL' , 'int':'INT','string':'STR','float':'FLT'}
+        'let' : 'LET','return':'RETURN','true' : 'BOOL','false' : 'BOOL' , 'int':'INT','string':'STR','float':'FLT',
+         'print': 'PRINT' , 'for':'FOR',}
         # Tokens for our language model
         self.tokens = ['IDENTIFIER', 'GREATER_OR_EQUAL','LESS_OR_EQUAL', 
         'NOT_EQUAL','COMMENT', 'INTEGER', 'FLOAT' , 'STRING','EQUAL_EQUAL'] + list(self.keywords.values())
 
         # Based on documentation we can defined literals to reduced token definitions
-        self.literals = ['+','-','*','/','%','(',')','{','}','>','<',';','=','!','.']
+        self.literals = ['+','-','*','/','%','(',')','{','}','>','<',';','=','!','.','@']
 
         # defining tokens
         self.t_ignore_COMMENT = r'//[^\n]*' # _ignore after to force token to be ignored
