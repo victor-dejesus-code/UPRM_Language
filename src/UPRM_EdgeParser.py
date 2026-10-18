@@ -122,13 +122,6 @@ class AST_ARRAY_ASSIGN(ASTNode):
     def __repr__(self):
          return f"Array assign(name - {self.name}, number - {self.index}, expression - {self.value})"
 
-class AST_ARRAY_LITERAL(ASTNode):
-    def __init__(self, elements):
-        self.elements = elements  
-
-    def __repr__(self):
-        return f"Array literal(elements - {self.elements})"
-
 class AST_ARRAY_ACCESS(ASTNode):
     def __init__(self, array, index):
         self.array = array    
@@ -137,29 +130,57 @@ class AST_ARRAY_ACCESS(ASTNode):
     def __repr__(self):
         return f"Array access(array - {self.array}, index - {self.index})"
 
+class AST_ARRAY_CONSTRUCTOR(ASTNode):
+    def __init__(self, data_type, size):
+        self.data_type = data_type
+        self.size = size
+
+    def __repr__(self):
+        return f"ArrayConstructor(type - {self.data_type}, size - {self.size})"
+
+class AST_ANNOTATION(ASTNode):
+    def __init__(self, name, value):
+        self.name = name
+        self.value = value
+
+    def __repr__(self):
+        return f"Annotation(name - {self.name}, value - {self.value})"
+
+class AST_FUNCTION_WITH_ANNOTATION(ASTNode):
+    def __init__(self, annotation, name, params, statement):
+        self.annotation = annotation
+        self.name = name
+        self.params = params
+        self.statement = statement
+
+    def __repr__(self):
+        return f"AnnotatedFunction(annotation - {self.annotation}, name - {self.name}, params - {self.params}, body - {self.statement})"
+    
 # The Parser makes the rule blocks for theUPRM language.
 class UPRM_EdgeParser():
-    tokens = UPRM_EdgeLexer.tokens
+    
 
-    start = 'statement'
+    start = 'statements'
 
     precedence = (
-         ('nonassoc', '<', '>', '<=', '>=', '==', '=', '!='),  # Nonassociative operators
+         ('nonassoc', '<', '>', 'LESS_OR_EQUAL', 'GREATER_OR_EQUAL', 'EQUAL_EQUAL', '=', 'NOT_EQUAL'),  # Nonassociative operators
         ('left', '+', '-'),
         ('left', '*', '/'),
         ('right', 'UMINUS') #Unary minus operator set to high priority.
     )
-    def __init__(self):
-        self.lexer = UPRM_EdgeLexer()
-        self.parser = yacc(module=self)
 
+    def __init__(self,lexer):
+           self.lexer = lexer
+           self.tokens = self.lexer.tokens
+           self.parser = yacc.yacc(module=self)
+       
     def parse(self, data):
-        return self.parser.parse(data, lexer=self.lexer.lexer)
+           return self.parser.parse(data, lexer=self.lexer.lexer)
 
     #Statements and simple methods
     
-    def p_Statments(self, p):
-         '''statement : statement statement  
+    def p_Statements(self, p):
+         '''statements : statements statement  
                       | statement  '''
          if len(p) == 3:
               p[0] = AST_STATEMENTS(p[1], p[2])
@@ -169,6 +190,10 @@ class UPRM_EdgeParser():
     def p_statement_assign(self, p): # assigns semi colons to assignments
         '''statement : assignment ';' '''
         p[0] = p[1] 
+
+    def p_statement_expression(self, p):
+        '''statement : expression ';' '''
+        p[0] = p[1]
 
     def p_Return(self, p):
         '''statement : RETURN expression ';' '''
@@ -181,28 +206,61 @@ class UPRM_EdgeParser():
     # If statements, loops and functions.
     
     def p_IF_statement(self, p):
-        '''statement : IF '(' expression ')' '{' statement '}' '''
+        '''statement : IF '(' expression ')' '{' statements '}' '''
         p[0] = AST_IF_NODE(p[3], p[6])
 
     def p_IF_ELSE_statement(self, p):
-        '''statement : IF '(' expression ')' '{' statement '}' ELSE '{' statement '}' '''
+        '''statement : IF '(' expression ')' '{' statements '}' ELSE '{' statements '}' '''
         p[0] =  AST_IF_NODE(p[3], p[6], p[10])
 
     def p_While(self, p):
-        '''statement : WHILE '(' expression ')' '{' statement '}' '''
+        '''statement : WHILE '(' expression ')' '{' statements '}' '''
         p[0] = AST_WHILE(p[3], p[6])
 
     def p_For(self, p):
-        '''statement : FOR '(' assignment ';' expression ';' assignment ')' '{' statement '}' '''
+        '''statement : FOR '(' assignment ';' expression ';' assignment ')' '{' statements '}' '''
         p[0] = AST_FOR(p[3], p[5], p[7], p[10])
 
     def p_Function(self, p):
-        '''statement : FUNC IDENTIFIER '(' IDENTIFIER ')' '{' statement '}' '''
+        '''statement : FUNC IDENTIFIER '(' opt_params ')' '{' statements '}' '''
         p[0] = AST_FUNCTION(p[2], p[4], p[7])
 
+    def p_opt_params(self, p):
+        '''opt_params : param_list
+                  | '''
+        p[0] = p[1] if len(p) > 1 else []
+
+    def p_param_list(self, p):
+        '''param_list : param_list ',' IDENTIFIER
+                  | IDENTIFIER '''
+        if len(p) == 4:
+            p[0] = p[1] + [p[3]]
+        else:
+            p[0] = [p[1]]
+
+    def p_annotation(self, p):
+        '''annotation : '@' IDENTIFIER '(' expression ')' '''
+        p[0] = AST_ANNOTATION(p[2], p[4])
+
+    def p_statement_annotated(self, p):
+        '''statement : annotation statement '''
+    
+        p[0] = AST_FUNCTION_WITH_ANNOTATION(
+            p[1], p[2].name, p[2].params, p[2].statement
+        )
+
     def p_Function_Call(self, p):
-        '''expression : IDENTIFIER '(' expression ')' '''
-        p[0] = AST_CALL(p[1], p[3])
+        '''expression : IDENTIFIER '(' expression_list ')' 
+                      | IDENTIFIER '(' ')' 
+        '''
+        if len(p) == 5:
+            
+            if p[1] == 'array':
+                p[0] = AST_ARRAY_CONSTRUCTOR(p[3][0], p[3][1]) # p[3] is [type, size] from expression_list
+            else:
+                p[0] = AST_CALL(p[1], p[3])
+        else:
+            p[0] = AST_CALL(p[1], [])
 
     # Assignments and literals with operations and lists.
 
@@ -250,16 +308,13 @@ class UPRM_EdgeParser():
                       | FLOAT
                       | IDENTIFIER
                       | BOOL 
+                      | INT
+                      | FLT
+                      | STRING
+                      | STR
+                      | MEMORY_SIZE
         '''
         p[0] = AST_LITERALS(p[1])
-
-    def p_expression_array_literal(self, p):
-        '''expression : '[' expression_list ']' 
-                      | '[' ']' '''
-        if len(p) == 4:
-            p[0] = AST_ARRAY_LITERAL(p[2])
-        else:
-            p[0] = AST_ARRAY_LITERAL([])
 
     def p_expression_list(self, p):
         '''expression_list : expression_list ',' expression
