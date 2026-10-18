@@ -19,7 +19,7 @@ class UPRM_EdgeLexer():
          'print': 'PRINT' , 'for':'FOR',}
         # Tokens for our language model
         self.tokens = ['IDENTIFIER', 'GREATER_OR_EQUAL','LESS_OR_EQUAL', 
-        'NOT_EQUAL','COMMENT', 'INTEGER', 'FLOAT' , 'STRING','EQUAL_EQUAL'] + list(self.keywords.values())
+        'NOT_EQUAL','COMMENT', 'INTEGER', 'FLOAT' , 'STRING','EQUAL_EQUAL', 'MEMORY_SIZE'] + list(self.keywords.values())
 
         # Based on documentation we can defined literals to reduced token definitions
         self.literals = ['+','-','*','/','%','(',')','{','}','>','<',';','=','!','.','@',',','[',']']
@@ -45,6 +45,10 @@ class UPRM_EdgeLexer():
             t.value = t.value == 'true'
         return t
 
+    def t_MEMORY_SIZE(self, t):
+            r'\d+[a-zA-Z]+'
+            return t
+    
     # float definition that makes a python float
     def t_FLOAT(self, t):
         r'\d+\.\d+'
@@ -92,6 +96,7 @@ class UPRM_EdgeLexer():
 
     def getTokens(self):
          return self.tokens
+
 
 #AST Tree blueprint - defines the building blocks for the AST tree for the parser to use.
 class ASTNode: pass
@@ -249,6 +254,8 @@ class AST_FUNCTION_WITH_ANNOTATION(ASTNode):
     
 # The Parser makes the rule blocks for theUPRM language.
 class UPRM_EdgeParser():
+    
+
     start = 'statements'
 
     precedence = (
@@ -257,13 +264,14 @@ class UPRM_EdgeParser():
         ('left', '*', '/'),
         ('right', 'UMINUS') #Unary minus operator set to high priority.
     )
+
     def __init__(self,lexer):
-        self.lexer = lexer
-        self.tokens = self.lexer.tokens
-        self.parser = yacc.yacc(module=self)
-    
+           self.lexer = lexer
+           self.tokens = self.lexer.tokens
+           self.parser = yacc.yacc(module=self)
+       
     def parse(self, data):
-        return self.parser.parse(data, lexer=self.lexer.lexer)
+           return self.parser.parse(data, lexer=self.lexer.lexer)
 
     #Statements and simple methods
     
@@ -278,6 +286,10 @@ class UPRM_EdgeParser():
     def p_statement_assign(self, p): # assigns semi colons to assignments
         '''statement : assignment ';' '''
         p[0] = p[1] 
+
+    def p_statement_expression(self, p):
+        '''statement : expression ';' '''
+        p[0] = p[1]
 
     def p_Return(self, p):
         '''statement : RETURN expression ';' '''
@@ -306,16 +318,32 @@ class UPRM_EdgeParser():
         p[0] = AST_FOR(p[3], p[5], p[7], p[10])
 
     def p_Function(self, p):
-        '''statement : annotation FUNC IDENTIFIER '(' IDENTIFIER ')' '{' statements '}'
-                 | FUNC IDENTIFIER '(' IDENTIFIER ')' '{' statements '}' '''
-        if len(p) == 10:
-            p[0] = AST_FUNCTION_WITH_ANNOTATION(p[1], p[3], p[5], p[8])
+        '''statement : FUNC IDENTIFIER '(' opt_params ')' '{' statements '}' '''
+        p[0] = AST_FUNCTION(p[2], p[4], p[7])
+
+    def p_opt_params(self, p):
+        '''opt_params : param_list
+                  | '''
+        p[0] = p[1] if len(p) > 1 else []
+
+    def p_param_list(self, p):
+        '''param_list : param_list ',' IDENTIFIER
+                  | IDENTIFIER '''
+        if len(p) == 4:
+            p[0] = p[1] + [p[3]]
         else:
-            p[0] = AST_FUNCTION(p[2], p[4], p[7])
+            p[0] = [p[1]]
 
     def p_annotation(self, p):
         '''annotation : '@' IDENTIFIER '(' expression ')' '''
         p[0] = AST_ANNOTATION(p[2], p[4])
+
+    def p_statement_annotated(self, p):
+        '''statement : annotation statement '''
+    
+        p[0] = AST_FUNCTION_WITH_ANNOTATION(
+            p[1], p[2].name, p[2].params, p[2].statement
+        )
 
     def p_Function_Call(self, p):
         '''expression : IDENTIFIER '(' expression_list ')' 
@@ -376,6 +404,11 @@ class UPRM_EdgeParser():
                       | FLOAT
                       | IDENTIFIER
                       | BOOL 
+                      | INT
+                      | FLT
+                      | STRING
+                      | STR
+                      | MEMORY_SIZE
         '''
         p[0] = AST_LITERALS(p[1])
 
@@ -389,7 +422,13 @@ class UPRM_EdgeParser():
 
     def p_expression_array_access(self, p):
         '''expression : expression '[' expression ']' '''
-        p[0] = AST_ARRAY_ACCESS(p[1], p[3])
+        p[0] = AST_ARRAY_ACCESS(p[1], p[3])    
+
+
+
+
+
+
 
 
 
@@ -397,6 +436,8 @@ print(content)
 print("\n")
 lexer = UPRM_EdgeLexer()
 lexer.create()
+# lexer.test(content)
+# print("\n")
 parser = UPRM_EdgeParser(lexer=lexer)
 parser.parse(content)
 
