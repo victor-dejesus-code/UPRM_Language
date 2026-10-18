@@ -9,7 +9,7 @@ class UPRM_EdgeLexer():
          'print': 'PRINT' , 'for':'FOR',}
         # Tokens for our language model
         self.tokens = ['IDENTIFIER', 'GREATER_OR_EQUAL','LESS_OR_EQUAL', 
-        'NOT_EQUAL','COMMENT', 'INTEGER', 'FLOAT' , 'STRING','EQUAL_EQUAL'] + list(self.keywords.values())
+        'NOT_EQUAL','COMMENT', 'INTEGER', 'FLOAT' , 'STRING','EQUAL_EQUAL', 'MEMORY_SIZE'] + list(self.keywords.values())
 
         # Based on documentation we can defined literals to reduced token definitions
         self.literals = ['+','-','*','/','%','(',')','{','}','>','<',';','=','!','.','@']
@@ -33,6 +33,10 @@ class UPRM_EdgeLexer():
         # changing value to boolean
         if t.type == 'BOOL':
             t.value = t.value == 'true'
+        return t
+
+    def t_MEMORY_SIZE(self, t):
+        r'\d+[a-zA-Z]+'
         return t
 
     # float definition that makes a python float
