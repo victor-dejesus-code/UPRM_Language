@@ -71,9 +71,24 @@ class UPRM_EdgeLexer():
         r'\n+'
         t.lexer.lineno += len(t.value)
     # verifies if there are invalid tokens and specifes the line
-    def t_error(self,t):
-        print(f"Illegal character '{t.value[0]}' at line {t.lineno}")
-        t.lexer.skip(1)
+    def t_error(self, t):
+        if t is None or t.value is None:
+            print("LEXICAL error at end of input.")
+            return
+
+        ch = t.value[0]
+        line = getattr(t, 'lineno', 1)
+
+        if ch == '"':
+            remaining = t.lexer.lexdata[t.lexer.lexpos:]
+            end_of_line = remaining.find('\n')
+            segment = remaining[:end_of_line if end_of_line != -1 else len(remaining)]
+            if '"' not in segment[1:]:
+                print(f"LEXICAL error at line {line} (string literal is never closed).")
+                t.lexer.skip(len(remaining))
+                return
+
+        
 
     # To test outputs
     def test(self,data):
@@ -81,5 +96,6 @@ class UPRM_EdgeLexer():
         while True:
              tok = self.lexer.token()
              if not tok:
-                 break
+                self.lexer.t_error(tok)
+                break
              print(tok)
