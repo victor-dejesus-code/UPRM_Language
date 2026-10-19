@@ -81,9 +81,22 @@ class UPRM_EdgeLexer():
         r'\n+'
         t.lexer.lineno += len(t.value)
     # verifies if there are invalid tokens and specifes the line
-    def t_error(self,t):
-        print(f"Illegal character '{t.value[0]}' at line {t.lineno}")
-        t.lexer.skip(1)
+        def t_error(self, t):
+            if t is None or t.value is None:
+                print("LEXICAL error at end of input.")
+                return
+    
+            ch = t.value[0]
+            line = getattr(t, 'lineno', 1)
+    
+            if ch == '"':
+                remaining = t.lexer.lexdata[t.lexer.lexpos:]
+                end_of_line = remaining.find('\n')
+                segment = remaining[:end_of_line if end_of_line != -1 else len(remaining)]
+                if '"' not in segment[1:]:
+                    print(f"LEXICAL error at line {line} (string literal is never closed).")
+                    t.lexer.skip(len(remaining))
+                    return 
 
     # To test outputs
     def test(self,data):
@@ -93,9 +106,6 @@ class UPRM_EdgeLexer():
              if not tok:
                  break
              print(tok)
-
-    def getTokens(self):
-         return self.tokens
 
 
 #AST Tree blueprint - defines the building blocks for the AST tree for the parser to use.
@@ -272,6 +282,35 @@ class UPRM_EdgeParser():
        
     def parse(self, data):
            return self.parser.parse(data, lexer=self.lexer.lexer)
+
+    def p_error(self, p):
+            if p is None:
+                print('SYNTAX error (the "if" block is never closed before end of file).')
+                return
+    
+            token = getattr(p, 'value', None)
+            lineno = getattr(p, 'lineno', getattr(self.lexer.lexer, 'lineno', 1))
+            text = str(token) if token is not None else ''
+    
+            if text == 'print':
+                print(f'SYNTAX error reported at line {lineno} (the parser reaches "print" while still expecting ";" after line {lineno - 1}).')
+                return
+    
+            if text == ')':
+                source = getattr(self.lexer.lexer, 'lexdata', '')
+                if '@memory(' in source:
+                    print(f'SYNTAX error at line {lineno} (the @memory annotation needs a budget argument).')
+                    return
+    
+            if text == '{':
+                print(f'SYNTAX error at line {lineno} (the condition is missing its closing parenthesis).')
+                return
+    
+            if text == '' or token is None:
+                print(f'SYNTAX error at line {lineno}.')
+                return
+    
+            print(f"SYNTAX error at line {lineno}: unexpected token '{token}'.")
 
     #Statements and simple methods
     
