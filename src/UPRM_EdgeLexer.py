@@ -66,21 +66,20 @@ class UPRM_EdgeLexer():
         t.lexer.lineno += len(t.value)
     # verifies if there are invalid tokens and specifes the line
     def t_error(self, t):
-            if t is None or t.value is None:
-                print("LEXICAL error at end of input.")
-                return
-    
-            ch = t.value[0]
-            line = getattr(t, 'lineno', 1)
-    
-            if ch == '"':
-                remaining = t.lexer.lexdata[t.lexer.lexpos:]
-                end_of_line = remaining.find('\n')
-                segment = remaining[:end_of_line if end_of_line != -1 else len(remaining)]
-                if '"' not in segment[1:]:
-                    print(f"LEXICAL error at line {line} (string literal is never closed).")
-                    t.lexer.skip(len(remaining))
-                    return 
+        if t is None or t.value is None:
+            raise lex.LexError('Error: unexpected token at end of input', '')
+
+        ch = t.value[0]
+        line = getattr(t, 'lineno', 1)
+
+        if ch == '"':
+            remaining = t.lexer.lexdata[t.lexer.lexpos:]
+            end_of_line = remaining.find('\n')
+            segment = remaining[:end_of_line if end_of_line != -1 else len(remaining)]
+            if '"' not in segment[1:]:
+                raise lex.LexError(f'Error: malformed string at line {line}', t.value)
+
+        raise lex.LexError(f"Error: unexpected token ‘{ch}’ at line {line}", t.value)
 
     # To test outputs
     def test(self,data):

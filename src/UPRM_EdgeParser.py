@@ -168,41 +168,34 @@ class UPRM_EdgeParser():
     )
 
     def __init__(self,lexer):
-           self.lexer = lexer
-           self.tokens = self.lexer.tokens
-           self.parser = yacc.yacc(module=self)
+        self.lexer = lexer
+        self.tokens = self.lexer.tokens
+        self.parser = yacc.yacc(module=self, debug=False)
        
     def parse(self, data):
            return self.parser.parse(data, lexer=self.lexer.lexer)
 
     def p_error(self, p):
-            if p is None:
-                print('SYNTAX error (the "if" block is never closed before end of file).')
-                return
-    
-            token = getattr(p, 'value', None)
-            lineno = getattr(p, 'lineno', getattr(self.lexer.lexer, 'lineno', 1))
-            text = str(token) if token is not None else ''
-    
-            if text == 'print':
-                print(f'SYNTAX error reported at line {lineno} (the parser reaches "print" while still expecting ";" after line {lineno - 1}).')
-                return
-    
-            if text == ')':
-                source = getattr(self.lexer.lexer, 'lexdata', '')
-                if '@memory(' in source:
-                    print(f'SYNTAX error at line {lineno} (the @memory annotation needs a budget argument).')
-                    return
-    
-            if text == '{':
-                print(f'SYNTAX error at line {lineno} (the condition is missing its closing parenthesis).')
-                return
-    
-            if text == '' or token is None:
-                print(f'SYNTAX error at line {lineno}.')
-                return
-    
-            print(f"SYNTAX error at line {lineno}: unexpected token '{token}'.")
+        if p is None:
+            raise SyntaxError("Error: missing closing '}'")
+
+        token = getattr(p, 'value', None)
+        lineno = getattr(p, 'lineno', getattr(self.lexer.lexer, 'lineno', 1))
+        text = str(token) if token is not None else ''
+        source = getattr(self.lexer.lexer, 'lexdata', '')
+
+        if text == 'print':
+            print_line = max(1, lineno - 1)
+            raise SyntaxError(f"Error: expected ‘;’ at line {print_line}")
+
+        if text == ')' and '@memory(' in source:
+            raise SyntaxError(f'Error: malformed @memory annotation at line {lineno}')
+
+        if text == '{':
+            raise SyntaxError(f"Error: missing closing ')' at line {lineno}")
+
+        raise SyntaxError(f"Error: unexpected token ‘{text}’ at line {lineno}")
+
 
     #Statements and simple methods
     
@@ -355,4 +348,4 @@ class UPRM_EdgeParser():
 
     def p_expression_array_access(self, p):
         '''expression : expression '[' expression ']' '''
-        p[0] = AST_ARRAY_ACCESS(p[1], p[3])
+        p[0] = AST_ARRAY_ACCESS(p[1], p[3])    
