@@ -2,13 +2,7 @@ import sys
 import ply.lex as lex
 import ply.yacc as yacc
 
-# if argv length is not 2 we cannot read the file 
-if len(sys.argv) != 2:
-    print("missing argument")
-    sys.exit(1)
-# here we use open function to read the file from the CL
-with open(sys.argv[1],'r') as file:
-    content = file.read()
+
 
 class UPRM_EdgeLexer():
 
@@ -77,21 +71,20 @@ class UPRM_EdgeLexer():
         t.lexer.lineno += len(t.value)
     # verifies if there are invalid tokens and specifes the line
     def t_error(self, t):
-            if t is None or t.value is None:
-                print("LEXICAL error at end of input.")
-                return
-    
-            ch = t.value[0]
-            line = getattr(t, 'lineno', 1)
-    
-            if ch == '"':
-                remaining = t.lexer.lexdata[t.lexer.lexpos:]
-                end_of_line = remaining.find('\n')
-                segment = remaining[:end_of_line if end_of_line != -1 else len(remaining)]
-                if '"' not in segment[1:]:
-                    print(f"LEXICAL error at line {line} (string literal is never closed).")
-                    t.lexer.skip(len(remaining))
-                    return 
+        if t is None or t.value is None:
+            raise lex.LexError('Error: unexpected token at end of input', '')
+
+        ch = t.value[0]
+        line = getattr(t, 'lineno', 1)
+
+        if ch == '"':
+            remaining = t.lexer.lexdata[t.lexer.lexpos:]
+            end_of_line = remaining.find('\n')
+            segment = remaining[:end_of_line if end_of_line != -1 else len(remaining)]
+            if '"' not in segment[1:]:
+                raise lex.LexError(f'Error: malformed string at line {line}', t.value)
+
+        raise lex.LexError(f"Error: unexpected token ‘{ch}’ at line {line}", t.value)
 
     # To test outputs
     def test(self,data):
@@ -271,41 +264,34 @@ class UPRM_EdgeParser():
     )
 
     def __init__(self,lexer):
-           self.lexer = lexer
-           self.tokens = self.lexer.tokens
-           self.parser = yacc.yacc(module=self)
+        self.lexer = lexer
+        self.tokens = self.lexer.tokens
+        self.parser = yacc.yacc(module=self, debug=False)
        
     def parse(self, data):
            return self.parser.parse(data, lexer=self.lexer.lexer)
 
     def p_error(self, p):
-            if p is None:
-                print('SYNTAX error (the "if" block is never closed before end of file).')
-                return
-    
-            token = getattr(p, 'value', None)
-            lineno = getattr(p, 'lineno', getattr(self.lexer.lexer, 'lineno', 1))
-            text = str(token) if token is not None else ''
-    
-            if text == 'print':
-                print(f'SYNTAX error reported at line {lineno} (the parser reaches "print" while still expecting ";" after line {lineno - 1}).')
-                return
-    
-            if text == ')':
-                source = getattr(self.lexer.lexer, 'lexdata', '')
-                if '@memory(' in source:
-                    print(f'SYNTAX error at line {lineno} (the @memory annotation needs a budget argument).')
-                    return
-    
-            if text == '{':
-                print(f'SYNTAX error at line {lineno} (the condition is missing its closing parenthesis).')
-                return
-    
-            if text == '' or token is None:
-                print(f'SYNTAX error at line {lineno}.')
-                return
-    
-            print(f"SYNTAX error at line {lineno}: unexpected token '{token}'.")
+        if p is None:
+            raise SyntaxError("Error: missing closing '}'")
+
+        token = getattr(p, 'value', None)
+        lineno = getattr(p, 'lineno', getattr(self.lexer.lexer, 'lineno', 1))
+        text = str(token) if token is not None else ''
+        source = getattr(self.lexer.lexer, 'lexdata', '')
+
+        if text == 'print':
+            print_line = max(1, lineno - 1)
+            raise SyntaxError(f"Error: expected ‘;’ at line {print_line}")
+
+        if text == ')' and '@memory(' in source:
+            raise SyntaxError(f'Error: malformed @memory annotation at line {lineno}')
+
+        if text == '{':
+            raise SyntaxError(f"Error: missing closing ')' at line {lineno}")
+
+        raise SyntaxError(f"Error: unexpected token ‘{text}’ at line {lineno}")
+
 
     #Statements and simple methods
     
@@ -462,10 +448,23 @@ class UPRM_EdgeParser():
 
 
 
-lexer = UPRM_EdgeLexer()
-lexer.create()
-parser = UPRM_EdgeParser(lexer=lexer)
-parser.parse(content)
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        print("missing argument")
+        sys.exit(1)
+
+    with open(sys.argv[1], 'r') as file:
+        content = file.read()
+
+    lexer = UPRM_EdgeLexer()
+    lexer.create()
+    parser = UPRM_EdgeParser(lexer=lexer)
+
+    try:
+        parser.parse(content)
+        print("Parsed Successfully")
+    except (lex.LexError, SyntaxError) as error:
+        print(error.args[0])
 
 
 
