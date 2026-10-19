@@ -15,15 +15,15 @@ class UPRM_EdgeLexer():
     def __init__(self):
         # keywords to handle identifier problem
         self.keywords = {'if' : 'IF','else' : 'ELSE','while' : 'WHILE','func' :'FUNC' ,
-        'let' : 'LET','return':'RETURN','true' : 'BOOL','false' : 'BOOL' , 'int':'INT','string':'STR','float':'FLT',
-         'print': 'PRINT' , 'for':'FOR',}
+        'let' : 'LET','return':'RETURN','bool' : 'BOOL', 'int':'INT','string':'STR','float':'FLT',
+         'print': 'PRINT' , 'for':'FOR', 'true':'TRUE' , 'false':'FALSE'}
         # Tokens for our language model
         self.tokens = ['IDENTIFIER', 'GREATER_OR_EQUAL','LESS_OR_EQUAL', 
-        'NOT_EQUAL','COMMENT', 'INTEGER', 'FLOAT' , 'STRING','EQUAL_EQUAL', 'MEMORY_SIZE'] + list(self.keywords.values())
-
+        'NOT_EQUAL', 'INTEGER', 'FLOAT' , 'STRING','EQUAL_EQUAL', 'MEMORY_SIZE'] + list(self.keywords.values())
+        
         # Based on documentation we can defined literals to reduced token definitions
         self.literals = ['+','-','*','/','%','(',')','{','}','>','<',';','=','!','.','@',',','[',']']
-
+        
         # defining tokens
         self.t_ignore_COMMENT = r'//[^\n]*' # _ignore after to force token to be ignored
         self.t_NOT_EQUAL = r'!='
@@ -40,28 +40,23 @@ class UPRM_EdgeLexer():
     def t_IDENTIFIER(self,t):
         r'[a-zA-Z_][a-zA-Z_0-9]*'
         t.type = self.keywords.get(t.value,'IDENTIFIER')    # checks keywords , if is not a keyword returns 'IDENTIFIER' as default
-        # changing value to boolean
-        if t.type == 'BOOL':
-            t.value = t.value == 'true'
         return t
-
+    
     def t_MEMORY_SIZE(self, t):
             r'\d+[a-zA-Z]+'
             return t
-    
+            
     # float definition that makes a python float
     def t_FLOAT(self, t):
         r'\d+\.\d+'
         t.value = float(t.value)
         return t
 
-    
     # integer definition that makes a python integer
     def t_INTEGER(self,t):
         r'\d+'
         t.value = int(t.value)
         return t
-    
     # string definition
     def t_STRING(self , t):
         r'"[^"\n]*"'
@@ -81,7 +76,7 @@ class UPRM_EdgeLexer():
         r'\n+'
         t.lexer.lineno += len(t.value)
     # verifies if there are invalid tokens and specifes the line
-        def t_error(self, t):
+    def t_error(self, t):
             if t is None or t.value is None:
                 print("LEXICAL error at end of input.")
                 return
@@ -448,6 +443,8 @@ class UPRM_EdgeParser():
                       | STRING
                       | STR
                       | MEMORY_SIZE
+                      | TRUE
+                      | FALSE
         '''
         p[0] = AST_LITERALS(p[1])
 
@@ -462,6 +459,8 @@ class UPRM_EdgeParser():
     def p_expression_array_access(self, p):
         '''expression : expression '[' expression ']' '''
         p[0] = AST_ARRAY_ACCESS(p[1], p[3])    
+
+
 
 lexer = UPRM_EdgeLexer()
 lexer.create()
