@@ -457,7 +457,7 @@ parser = UPRM_EdgeParser(lexer=lexer)
 
 try:
     parser.parse(content)
-    print("Parsed Successfully")
+    print("Parsed successfully")
 
 except (lex.LexError, SyntaxError) as error:
     print(error.args[0])
