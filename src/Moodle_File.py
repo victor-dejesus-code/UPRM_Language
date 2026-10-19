@@ -463,20 +463,8 @@ class UPRM_EdgeParser():
         '''expression : expression '[' expression ']' '''
         p[0] = AST_ARRAY_ACCESS(p[1], p[3])    
 
-
-
-
-
-
-
-
-
-print(content)
-print("\n")
 lexer = UPRM_EdgeLexer()
 lexer.create()
-# lexer.test(content)
-# print("\n")
 parser = UPRM_EdgeParser(lexer=lexer)
 parser.parse(content)
 
