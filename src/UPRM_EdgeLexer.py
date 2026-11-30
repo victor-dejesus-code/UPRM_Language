@@ -32,8 +32,8 @@ class UPRM_EdgeLexer():
         return t
     
     def t_MEMORY_SIZE(self, t):
-                r'\d+\s*(b | kb | mb)'
-                return t 
+        r'\d+\s*(b | kb | mb)'
+        return t 
             
     # float definition that makes a python float
     def t_FLOAT(self, t):
