@@ -161,9 +161,9 @@ class UPRM_EdgeParser():
     start = 'statements'
 
     precedence = (
-         ('nonassoc', '<', '>', 'LESS_OR_EQUAL', 'GREATER_OR_EQUAL', 'EQUAL_EQUAL', '=', 'NOT_EQUAL'),  # Nonassociative operators
+        ('nonassoc', '<', '>', 'LESS_OR_EQUAL', 'GREATER_OR_EQUAL', 'EQUAL_EQUAL', '=', 'NOT_EQUAL'),  # Nonassociative operators
         ('left', '+', '-'),
-        ('left', '*', '/'),
+        ('left', '*', '/' , '%'),
         ('right', 'UMINUS') #Unary minus operator set to high priority.
     )
 
