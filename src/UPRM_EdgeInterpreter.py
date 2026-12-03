@@ -46,48 +46,76 @@ class UPRM_EdgeInterpreter:
     # Print
     def visit_AST_PRINT(self, node, environment):
         value = self.visit(node.value, environment)
-        print(value)
+
+        if type(value) is bool:
+            print(str(value).lower())
+        else:
+            print(value)
 
     # Binary operations
     def visit_AST_Op(self, node, environment):
         left = self.visit(node.left, environment)
         right = self.visit(node.right, environment)
 
+        # Arithmetic type checking
+        if node.op in ('+', '-', '*', '/', '%'):
+            if type(left) not in (int, float) or type(right) not in (int, float):
+                raise TypeError("Invalid operand types")
+
+        # Arithmetic operations
         if node.op == '+':
             return left + right
+
         elif node.op == '-':
             return left - right
+
         elif node.op == '*':
             return left * right
+
         elif node.op == '/':
             if right == 0:
                 raise ZeroDivisionError("division by zero")
-            elif isinstance(left, int) and isinstance(right, int):
-                return left // right  
+
+            if type(left) is int and type(right) is int:
+                return left // right
+
             return left / right
+
         elif node.op == '%':
             return left % right
+
+        # Comparison operations
         elif node.op == '==':
             return left == right
+
         elif node.op == '!=':
             return left != right
+
         elif node.op == '<':
             return left < right
+
         elif node.op == '>':
             return left > right
+
         elif node.op == '<=':
             return left <= right
+
         elif node.op == '>=':
             return left >= right
+
         else:
             raise ValueError(f"Unknown operator: {node.op}")
-
     # Unary operations
     def visit_AST_UNARY(self, node, environment):
+        value = self.visit(node.num, environment)
+
+        if type(value) not in (int, float):
+            raise TypeError("Invalid operand type")
+
         if node.uminus == '-':
-            return -self.visit(node.num, environment)
-        else:
-            raise ValueError(f"Unknown unary operator: {node.uminus}")
+            return -value
+
+        raise ValueError(f"Unknown unary operator: {node.uminus}")
 
     # If statements
     def visit_AST_IF_NODE(self, node, environment):
