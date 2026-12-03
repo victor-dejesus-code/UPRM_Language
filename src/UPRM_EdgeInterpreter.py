@@ -1,4 +1,7 @@
+from UPRM_EdgeASTNodes import *
 from UPRM_EdgeEnvironment import UPRM_EdgeEnvironment
+
+
 class UPRM_EdgeInterpreter:
 
     def __init__(self, ast):
@@ -14,13 +17,21 @@ class UPRM_EdgeInterpreter:
         method = getattr(self, method_name, self.no_visit_method)
         return method(node, environment)
 
-    def no_visit_method(self, node):
+    def no_visit_method(self, node, environment):
         raise Exception(f'No visit_{type(node).__name__} method defined')
 
     # Statements
     def visit_AST_STATEMENTS(self, node, environment):
         self.visit(node.statement1, environment)
         return self.visit(node.statement2, environment)
+
+    # Literals
+    def visit_AST_LITERALS(self, node, environment):
+        return node.value
+
+    # Variables
+    def visit_AST_VARIABLE(self, node, environment):
+        return environment.lookup(node.name)
 
     # Variable declaration
     def visit_AST_LET(self, node, environment):
@@ -37,6 +48,122 @@ class UPRM_EdgeInterpreter:
         value = self.visit(node.value, environment)
         print(value)
 
+    # Binary operations
+    def visit_AST_Op(self, node, environment):
+        left = self.visit(node.left, environment)
+        right = self.visit(node.right, environment)
+
+        if node.op == '+':
+            return left + right
+        elif node.op == '-':
+            return left - right
+        elif node.op == '*':
+            return left * right
+        elif node.op == '/':
+            return left / right
+        elif node.op == '%':
+            return left % right
+        elif node.op == '==':
+            return left == right
+        elif node.op == '!=':
+            return left != right
+        elif node.op == '<':
+            return left < right
+        elif node.op == '>':
+            return left > right
+        elif node.op == '<=':
+            return left <= right
+        elif node.op == '>=':
+            return left >= right
+        else:
+            raise ValueError(f"Unknown operator: {node.op}")
+
     # Unary operations
     def visit_AST_UNARY(self, node, environment):
-        return -self.visit(node.num, environment)
+        if node.uminus == '-':
+            return -self.visit(node.num, environment)
+        else:
+            raise ValueError(f"Unknown unary operator: {node.uminus}")
+
+    # If statements
+    def visit_AST_IF_NODE(self, node, environment):
+        if self.visit(node.condition, environment):
+            return self.visit(node.statement, environment)
+        elif node.else_state is not None:
+            return self.visit(node.else_state, environment)
+
+    # While loop
+    def visit_AST_WHILE(self, node, environment):
+        while self.visit(node.condition, environment):
+            self.visit(node.statement, environment)
+
+    # For loop
+    def visit_AST_FOR(self, node, environment):
+        self.visit(node.initiate, environment)
+
+        while self.visit(node.condition, environment):
+            self.visit(node.statement, environment)
+            self.visit(node.update, environment)
+
+    # Function definition
+    def visit_AST_FUNCTION(self, node, environment):
+        environment.define(node.name, node)
+
+    # Function call
+    def visit_AST_CALL(self, node, environment):
+        function = environment.lookup(node.name)
+
+        if not isinstance(function, AST_FUNCTION):
+            raise ValueError(f"{node.name} is not a function")
+
+        if len(node.args) != len(function.params):
+            raise ValueError(
+                f"Function {node.name} expects {len(function.params)} arguments, "
+                f"but got {len(node.args)}"
+            )
+
+        local_env = UPRM_EdgeEnvironment(parent=environment)
+
+        for param, arg in zip(function.params, node.args):
+            local_env.define(param, self.visit(arg, environment))
+
+        return self.visit(function.statement, local_env)
+
+    # Return
+    def visit_AST_RETURN(self, node, environment):
+        return self.visit(node.value, environment)
+
+    # Array constructor
+    def visit_AST_ARRAY_CONSTRUCTOR(self, node, environment):
+        size = self.visit(node.size, environment)
+        return [None] * size
+
+    # Array access
+    def visit_AST_ARRAY_ACCESS(self, node, environment):
+        array = self.visit(node.array, environment)
+        index = self.visit(node.index, environment)
+        return array[index]
+
+    # Array assignment
+    def visit_AST_ARRAY_ASSIGN(self, node, environment):
+        array = environment.lookup(node.name)
+        index = self.visit(node.index, environment)
+        value = self.visit(node.value, environment)
+        array[index] = value
+
+    # Annotation
+    def visit_AST_ANNOTATION(self, node, environment):
+        return (node.name, self.visit(node.value, environment))
+
+    # Function with annotation
+    def visit_AST_FUNCTION_WITH_ANNOTATION(self, node, environment):
+        name, value = self.visit(node.annotation, environment)
+
+        function = AST_FUNCTION(
+            node.name,
+            node.params,
+            node.statement
+        )
+
+        function.memory[name] = value
+        environment.define(function.name, function)
