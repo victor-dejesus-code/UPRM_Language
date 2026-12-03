@@ -582,7 +582,10 @@ class UPRM_EdgeParser():
         p[0] = AST_ARRAY_ACCESS(p[1], p[3])  
 #######################################################################################################################
 #INTERPRETER
-
+class HasReturned:
+    def __init__(self, value):
+        self.value = value
+        self.has_returned = True
 class UPRM_EdgeInterpreter:
 
     def __init__(self, ast):
@@ -603,8 +606,13 @@ class UPRM_EdgeInterpreter:
 
     # Statements
     def visit_AST_STATEMENTS(self, node, environment):
-        self.visit(node.statement1, environment)
-        return self.visit(node.statement2, environment)
+        statement1 = self.visit(node.statement1, environment)
+        if statement1 is not None and isinstance(statement1, HasReturned):
+            if statement1.has_returned:
+                return statement1
+        statement2 = self.visit(node.statement2, environment)
+        return statement2
+        
 
     # Literals
     def visit_AST_LITERALS(self, node, environment):
@@ -627,44 +635,77 @@ class UPRM_EdgeInterpreter:
     # Print
     def visit_AST_PRINT(self, node, environment):
         value = self.visit(node.value, environment)
-        print(value)
+
+        if type(value) is bool:
+            print(str(value).lower())
+        else:
+            print(value)
 
     # Binary operations
     def visit_AST_Op(self, node, environment):
         left = self.visit(node.left, environment)
         right = self.visit(node.right, environment)
 
+        # Arithmetic type checking
+        if node.op in ('+', '-', '*', '/', '%'):
+            if type(left) not in (int, float) or type(right) not in (int, float):
+                raise TypeError("Invalid operand types")
+
+        # Arithmetic operations
         if node.op == '+':
             return left + right
+
         elif node.op == '-':
             return left - right
+
         elif node.op == '*':
             return left * right
+
         elif node.op == '/':
+            if right == 0:
+                raise ZeroDivisionError("division by zero")
+
+            if type(left) is int and type(right) is int:
+                return left // right
+
             return left / right
+
         elif node.op == '%':
             return left % right
+
+        # Comparison operations
         elif node.op == '==':
             return left == right
+
         elif node.op == '!=':
             return left != right
+
         elif node.op == '<':
             return left < right
+
         elif node.op == '>':
             return left > right
+
         elif node.op == '<=':
             return left <= right
+
         elif node.op == '>=':
             return left >= right
+
         else:
             raise ValueError(f"Unknown operator: {node.op}")
-
+    
     # Unary operations
     def visit_AST_UNARY(self, node, environment):
+        value = self.visit(node.num, environment)
+
+        if type(value) not in (int, float):
+            raise TypeError("Invalid operand type")
+
         if node.uminus == '-':
-            return -self.visit(node.num, environment)
-        else:
-            raise ValueError(f"Unknown unary operator: {node.uminus}")
+            return -value
+
+        raise ValueError(f"Unknown unary operator: {node.uminus}")
 
     # If statements
     def visit_AST_IF_NODE(self, node, environment):
@@ -676,14 +717,21 @@ class UPRM_EdgeInterpreter:
     # While loop
     def visit_AST_WHILE(self, node, environment):
         while self.visit(node.condition, environment):
-            self.visit(node.statement, environment)
+            result = self.visit(node.statement, environment)
+
+        if result is not None and isinstance(result, HasReturned):
+            return result
 
     # For loop
     def visit_AST_FOR(self, node, environment):
         self.visit(node.initiate, environment)
 
         while self.visit(node.condition, environment):
-            self.visit(node.statement, environment)
+            result = self.visit(node.statement, environment)
+
+            if isinstance(result, HasReturned):
+                return result
+
             self.visit(node.update, environment)
 
     # Function definition
@@ -707,12 +755,16 @@ class UPRM_EdgeInterpreter:
 
         for param, arg in zip(function.params, node.args):
             local_env.define(param, self.visit(arg, environment))
-
-        return self.visit(function.statement, local_env)
+    
+        result = self.visit(function.statement, local_env)
+        if isinstance(result, HasReturned):
+            return result.value
+        return None
 
     # Return
     def visit_AST_RETURN(self, node, environment):
-        return self.visit(node.value, environment)
+        has_returned = HasReturned(self.visit(node.value, environment))
+        return has_returned
 
     # Array constructor
     def visit_AST_ARRAY_CONSTRUCTOR(self, node, environment):
@@ -748,6 +800,7 @@ class UPRM_EdgeInterpreter:
 
         function.memory[name] = value
         environment.define(function.name, function)
+
 #######################################################################################################################################
 # Lexical Environment
 
@@ -790,3 +843,4 @@ try:
 
 except (lex.LexError, SyntaxError) as error:
     print(error.args[0])
+    print ("Error: exiting with code 1")
