@@ -60,6 +60,10 @@ class UPRM_EdgeInterpreter:
         elif node.op == '*':
             return left * right
         elif node.op == '/':
+            if right == 0:
+                raise ZeroDivisionError("division by zero")
+            elif isinstance(left, int) and isinstance(right, int):
+                return left // right  
             return left / right
         elif node.op == '%':
             return left % right

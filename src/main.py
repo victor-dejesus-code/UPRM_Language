@@ -1,6 +1,7 @@
 import sys
 from UPRM_EdgeLexer import UPRM_EdgeLexer
 from UPRM_EdgeParser import UPRM_EdgeParser
+from UPRM_EdgeInterpreter import UPRM_EdgeInterpreter
 import ply.lex as lex
 import ply.yacc as yacc
 
@@ -17,8 +18,11 @@ lexer.create()
 parser = UPRM_EdgeParser(lexer=lexer)
 
 try:
-    parser.parse(content)
-    print("Parsed successfully")
+
+    ast = parser.parse(content)
+    UPRM_EdgeInterpreter = UPRM_EdgeInterpreter(ast)
+    UPRM_EdgeInterpreter.run()
+    print("OK (exit code 0)")
 
 except (lex.LexError, SyntaxError) as error:
     print(error.args[0])
