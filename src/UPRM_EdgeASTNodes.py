@@ -1,4 +1,4 @@
-import UPRM_EdgeEnvironment
+from UPRM_EdgeEnvironment import UPRM_EdgeEnvironment
 #AST Tree blueprint - defines the building blocks for the AST tree for the parser to use.
 class ASTNode: pass
 
@@ -80,6 +80,16 @@ class AST_LITERALS(ASTNode):
 
     def evaluate(self, environment):
         return self.value
+
+class AST_VARIABLE(ASTNode):
+    def __init__(self, name):
+        self.name = name
+
+    def __repr__(self):
+            return f"Variable(name - {self.name})"
+
+    def evaluate(self, environment):
+        return environment.lookup(self.name)
     
 class AST_WHILE(ASTNode):
     def __init__(self, condition, statement):
@@ -113,6 +123,7 @@ class AST_FUNCTION(ASTNode):
         self.name = name
         self.params = params
         self.statement = statement
+        self.memory = {}
 
     def __repr__(self):
             return f"Function(name - {self.name}, Parameters - {self.params}, statement - {self.statement})"
@@ -183,8 +194,8 @@ class AST_PRINT(ASTNode):
     def __repr__(self):
             return f"Print( value - {self.value})"
 
-    def evaluate(self):
-        print(self.value.evaluate())
+    def evaluate(self, environment):
+        print(self.value.evaluate(environment))
 
 class AST_STATEMENTS(ASTNode):
     def __init__(self, statement1, statement2):
@@ -207,8 +218,9 @@ class AST_ARRAY_ASSIGN(ASTNode):
     def __repr__(self):
          return f"Array assign(name - {self.name}, number - {self.index}, expression - {self.value})"
 
-    def evaluate(self):
-        self.name[self.index.evaluate()] = self.value.evaluate()
+    def evaluate(self, environment):
+        array = environment.lookup(self.name)
+        array[self.index.evaluate(environment)] = self.value.evaluate(environment)
 
 class AST_ARRAY_ACCESS(ASTNode):
     def __init__(self, array, index):
@@ -218,8 +230,8 @@ class AST_ARRAY_ACCESS(ASTNode):
     def __repr__(self):
         return f"Array access(array - {self.array}, index - {self.index})"
 
-    def evaluate(self):
-        return self.array[self.index.evaluate()]
+    def evaluate(self, environment):
+        return self.array.evaluate(environment)[self.index.evaluate(environment)]
 
 class AST_ARRAY_CONSTRUCTOR(ASTNode):
     def __init__(self, data_type, size):
@@ -229,8 +241,8 @@ class AST_ARRAY_CONSTRUCTOR(ASTNode):
     def __repr__(self):
         return f"ArrayConstructor(type - {self.data_type}, size - {self.size})"
 
-    def evaluate(self):
-        return [None] * self.size
+    def evaluate(self, environment):
+        return [None] * self.size.evaluate(environment)
 
 class AST_ANNOTATION(ASTNode):
     def __init__(self, name, value):
@@ -240,8 +252,8 @@ class AST_ANNOTATION(ASTNode):
     def __repr__(self):
         return f"Annotation(name - {self.name}, value - {self.value})"
 
-    def evaluate(self):
-        return {self.name: self.value}
+    def evaluate(self, environment):
+        return (self.name, self.value.evaluate(environment))
 
 class AST_FUNCTION_WITH_ANNOTATION(ASTNode):
     def __init__(self, annotation, name, params, statement):
@@ -253,6 +265,9 @@ class AST_FUNCTION_WITH_ANNOTATION(ASTNode):
     def __repr__(self):
         return f"AnnotatedFunction(annotation - {self.annotation}, name - {self.name}, params - {self.params}, body - {self.statement})"
 
-    def evaluate(self):
-        # Function evaluation logic can be implemented here
-        pass
+    def evaluate(self,environment):
+        # Evaluate the annotation and define the function in the environment
+        name, value = self.annotation.evaluate(environment)
+        function = AST_FUNCTION(self.name, self.params, self.statement)
+        function.memory[name] = value
+        function.evaluate(environment)
