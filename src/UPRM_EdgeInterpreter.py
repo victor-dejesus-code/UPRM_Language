@@ -1,7 +1,10 @@
 from UPRM_EdgeASTNodes import *
 from UPRM_EdgeEnvironment import UPRM_EdgeEnvironment
 
-
+class HasReturned:
+    def __init__(self, value):
+        self.value = value
+        self.has_returned = True
 class UPRM_EdgeInterpreter:
 
     def __init__(self, ast):
@@ -22,8 +25,13 @@ class UPRM_EdgeInterpreter:
 
     # Statements
     def visit_AST_STATEMENTS(self, node, environment):
-        self.visit(node.statement1, environment)
-        return self.visit(node.statement2, environment)
+        statement1 = self.visit(node.statement1, environment)
+        if statement1 is not None and isinstance(statement1, HasReturned):
+            if statement1.has_returned:
+                return statement1
+        statement2 = self.visit(node.statement2, environment)
+        return statement2
+        
 
     # Literals
     def visit_AST_LITERALS(self, node, environment):
@@ -127,14 +135,21 @@ class UPRM_EdgeInterpreter:
     # While loop
     def visit_AST_WHILE(self, node, environment):
         while self.visit(node.condition, environment):
-            self.visit(node.statement, environment)
+            result = self.visit(node.statement, environment)
+
+        if result is not None and isinstance(result, HasReturned):
+            return result
 
     # For loop
     def visit_AST_FOR(self, node, environment):
         self.visit(node.initiate, environment)
 
         while self.visit(node.condition, environment):
-            self.visit(node.statement, environment)
+            result = self.visit(node.statement, environment)
+
+            if isinstance(result, HasReturned):
+                return result
+
             self.visit(node.update, environment)
 
     # Function definition
@@ -158,12 +173,16 @@ class UPRM_EdgeInterpreter:
 
         for param, arg in zip(function.params, node.args):
             local_env.define(param, self.visit(arg, environment))
-
-        return self.visit(function.statement, local_env)
+    
+        result = self.visit(function.statement, local_env)
+        if isinstance(result, HasReturned):
+            return result.value
+        return None
 
     # Return
     def visit_AST_RETURN(self, node, environment):
-        return self.visit(node.value, environment)
+        has_returned = HasReturned(self.visit(node.value, environment))
+        return has_returned
 
     # Array constructor
     def visit_AST_ARRAY_CONSTRUCTOR(self, node, environment):

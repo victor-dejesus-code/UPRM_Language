@@ -26,3 +26,4 @@ try:
 
 except (lex.LexError, SyntaxError) as error:
     print(error.args[0])
+    print ("Error: exiting with code 1")
