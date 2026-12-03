@@ -2,6 +2,7 @@ import sys
 from UPRM_EdgeLexer import UPRM_EdgeLexer
 from UPRM_EdgeParser import UPRM_EdgeParser
 from UPRM_EdgeInterpreter import UPRM_EdgeInterpreter
+from UPRM_EdgeMemoryAwareObject import *
 import ply.lex as lex
 import ply.yacc as yacc
 
@@ -18,12 +19,28 @@ lexer.create()
 parser = UPRM_EdgeParser(lexer=lexer)
 
 try:
-
+    
     ast = parser.parse(content)
-    UPRM_EdgeInterpreter = UPRM_EdgeInterpreter(ast)
-    UPRM_EdgeInterpreter.run()
-    print("OK (exit code 0)")
+    interpreter = UPRM_EdgeInterpreter(ast)
+    interpreter.run()
 
 except (lex.LexError, SyntaxError) as error:
-    print(error.args[0])
-    print ("Error: exiting with code 1")
+    print(str(error), file=sys.stderr)
+
+except MemoryBudgetError as error:
+    print("ERROR (memory budget exceeded)", flush=True)
+
+except ZeroDivisionError:
+    print("ERROR (division by zero)")
+
+except UndefinedFunctionError:
+    print("ERROR (undefined function)")
+
+except NameError:
+    print("ERROR (undefined variable)")
+
+except WrongArgumentCountError:
+    print("ERROR (wrong number of arguments)")
+
+except (ValueError, TypeError, IndexError) as error:
+    print(f"Error: {error}", file=sys.stderr)

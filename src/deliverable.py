@@ -1,4 +1,5 @@
 import sys
+sys.path.insert(0,'ply.zip')
 import ply.lex as lex
 import ply.yacc as yacc
 
@@ -123,33 +124,7 @@ class AST_Op(ASTNode):
 
     def __repr__(self):
             return f"Tree( left - {self.left}, operator - {self.op}, right - {self.right})"
-
-    def evaluate(self,environment):
-        if self.op == '+':
-            return self.left.evaluate(environment) + self.right.evaluate(environment)
-        elif self.op == '-':
-            return self.left.evaluate(environment) - self.right.evaluate(environment)
-        elif self.op == '*':
-            return self.left.evaluate(environment) * self.right.evaluate(environment)
-        elif self.op == '/':    
-            return self.left.evaluate(environment) / self.right.evaluate(environment)
-        elif self.op == '%':
-            return self.left.evaluate(environment) % self.right.evaluate(environment)
-        elif self.op == '==':
-            return self.left.evaluate(environment) == self.right.evaluate(environment)
-        elif self.op == '!=':
-            return self.left.evaluate(environment) != self.right.evaluate(environment)
-        elif self.op == '<':
-            return self.left.evaluate(environment) < self.right.evaluate(environment)
-        elif self.op == '>':
-            return self.left.evaluate(environment) > self.right.evaluate(environment)
-        elif self.op == '<=':
-            return self.left.evaluate(environment) <= self.right.evaluate(environment)
-        elif self.op == '>=':
-            return self.left.evaluate(environment) >= self.right.evaluate(environment)
-        else:
-            raise ValueError(f"Unknown operator: {self.op}")
-    
+   
 class AST_IF_NODE(ASTNode):
     def __init__(self, condition, statement, else_state = None):
         self.condition = condition
@@ -162,13 +137,6 @@ class AST_IF_NODE(ASTNode):
         else:
             return f"IF(condition -{self.condition}, statement block - {self.statement})"
 
-    def evaluate(self, environment):
-        if self.condition.evaluate(environment):
-            return self.statement.evaluate(environment)
-        elif self.else_state is not None:
-            return self.else_state.evaluate(environment)
-        else:
-            return None
     
 class AST_UNARY(ASTNode):
     def __init__(self, uminus, Num):
@@ -177,12 +145,6 @@ class AST_UNARY(ASTNode):
 
     def __repr__(self):
             return f"Unary(The minus - {self.uminus}, Number - {self.num})"
-
-    def evaluate(self, environment):
-        if self.uminus == '-':
-            return -self.num.evaluate(environment)
-        else:
-            raise ValueError(f"Unknown unary operator: {self.uminus}")
     
 class AST_LITERALS(ASTNode):
     def __init__(self, value):
@@ -191,9 +153,6 @@ class AST_LITERALS(ASTNode):
     def __repr__(self):
             return f"Literal(value- {self.value})"
 
-    def evaluate(self, environment):
-        return self.value
-
 class AST_VARIABLE(ASTNode):
     def __init__(self, name):
         self.name = name
@@ -201,8 +160,6 @@ class AST_VARIABLE(ASTNode):
     def __repr__(self):
             return f"Variable(name - {self.name})"
 
-    def evaluate(self, environment):
-        return environment.lookup(self.name)
     
 class AST_WHILE(ASTNode):
     def __init__(self, condition, statement):
@@ -211,10 +168,6 @@ class AST_WHILE(ASTNode):
 
     def __repr__(self):
             return f"While(condition - {self.condition}, statement - {self.statement})"
-
-    def evaluate(self, environment):
-        while self.condition.evaluate(environment):
-            self.statement.evaluate(environment)
     
 class AST_FOR(ASTNode):
     def __init__(self, initiate, condition, update, statement):
@@ -226,11 +179,6 @@ class AST_FOR(ASTNode):
     def __repr__(self):
             return f"FOR(initiate - {self.initiate}, condition - {self.condition}, update - {self.update}, statement - {self.statement})"
 
-    def evaluate(self, environment):
-        self.initiate.evaluate(environment)
-        while self.condition.evaluate(environment):
-            self.statement.evaluate(environment)
-            self.update.evaluate(environment)
 class AST_FUNCTION(ASTNode):
     def __init__(self, name, params, statement):
         self.name = name
@@ -240,10 +188,6 @@ class AST_FUNCTION(ASTNode):
 
     def __repr__(self):
             return f"Function(name - {self.name}, Parameters - {self.params}, statement - {self.statement})"
-
-    def evaluate(self, environment):
-
-        environment.define(self.name, self)
     
 class AST_RETURN(ASTNode):
     def __init__(self, value):
@@ -252,8 +196,6 @@ class AST_RETURN(ASTNode):
     def __repr__(self):
             return f"Return(value - {self.value})"
 
-    def evaluate(self, environment):
-        return self.value.evaluate(environment)
 
 class AST_CALL(ASTNode):
     def __init__(self, function_name, args):
@@ -263,21 +205,6 @@ class AST_CALL(ASTNode):
     def __repr__(self):
             return f"Function call(function name - {self.name}, arguments - {self.args})"
 
-    def evaluate(self, environment):
-        function = environment.lookup(self.name)
-        if not isinstance(function, AST_FUNCTION):
-            raise ValueError(f"{self.name} is not a function")
-        
-        if len(self.args) != len(function.params):
-            raise ValueError(f"Function {self.name} expects {len(function.params)} arguments, but got {len(self.args)}")
-        
-        local_env = UPRM_EdgeEnvironment(parent=environment)
-        for param, arg in zip(function.params, self.args):
-            local_env.define(param, arg.evaluate(environment))
-        
-        return function.statement.evaluate(local_env)
-        
-
 class AST_LET(ASTNode):
     def __init__(self, name, expr):
         self.name = name
@@ -286,8 +213,7 @@ class AST_LET(ASTNode):
     def __repr__(self):
             return f"Let(name of variable - {self.name}, assignment expresion - {self.expr})"
 
-    def evaluate(self, environment):
-        environment.define(self.name, self.expr.evaluate(environment))
+
 
 class AST_ASSIGN(ASTNode):
     def __init__(self, name, expr):
@@ -297,8 +223,6 @@ class AST_ASSIGN(ASTNode):
     def __repr__(self):
             return f"Assign(name of variable - {self.name}, Assignment - {self.expr})"
 
-    def evaluate(self, environment):
-        environment.assign(self.name, self.expr.evaluate(environment))
 
 class AST_PRINT(ASTNode):
     def __init__(self, value):
@@ -306,9 +230,6 @@ class AST_PRINT(ASTNode):
 
     def __repr__(self):
             return f"Print( value - {self.value})"
-
-    def evaluate(self, environment):
-        print(self.value.evaluate(environment))
 
 class AST_STATEMENTS(ASTNode):
     def __init__(self, statement1, statement2):
@@ -318,9 +239,6 @@ class AST_STATEMENTS(ASTNode):
     def __repr__(self):
             return f"Statement block(statement - {self.statement1}, 2 statement - {self.statement2})"
 
-    def evaluate(self,environment):
-        self.statement1.evaluate(environment)
-        self.statement2.evaluate(environment)
 
 class AST_ARRAY_ASSIGN(ASTNode):
     def __init__(self, name, index, value):
@@ -331,9 +249,6 @@ class AST_ARRAY_ASSIGN(ASTNode):
     def __repr__(self):
          return f"Array assign(name - {self.name}, number - {self.index}, expression - {self.value})"
 
-    def evaluate(self, environment):
-        array = environment.lookup(self.name)
-        array[self.index.evaluate(environment)] = self.value.evaluate(environment)
 
 class AST_ARRAY_ACCESS(ASTNode):
     def __init__(self, array, index):
@@ -343,9 +258,6 @@ class AST_ARRAY_ACCESS(ASTNode):
     def __repr__(self):
         return f"Array access(array - {self.array}, index - {self.index})"
 
-    def evaluate(self, environment):
-        return self.array.evaluate(environment)[self.index.evaluate(environment)]
-
 class AST_ARRAY_CONSTRUCTOR(ASTNode):
     def __init__(self, data_type, size):
         self.data_type = data_type
@@ -354,9 +266,6 @@ class AST_ARRAY_CONSTRUCTOR(ASTNode):
     def __repr__(self):
         return f"ArrayConstructor(type - {self.data_type}, size - {self.size})"
 
-    def evaluate(self, environment):
-        return [None] * self.size.evaluate(environment)
-
 class AST_ANNOTATION(ASTNode):
     def __init__(self, name, value):
         self.name = name
@@ -364,9 +273,6 @@ class AST_ANNOTATION(ASTNode):
 
     def __repr__(self):
         return f"Annotation(name - {self.name}, value - {self.value})"
-
-    def evaluate(self, environment):
-        return (self.name, self.value.evaluate(environment))
 
 class AST_FUNCTION_WITH_ANNOTATION(ASTNode):
     def __init__(self, annotation, name, params, statement):
@@ -377,13 +283,6 @@ class AST_FUNCTION_WITH_ANNOTATION(ASTNode):
 
     def __repr__(self):
         return f"AnnotatedFunction(annotation - {self.annotation}, name - {self.name}, params - {self.params}, body - {self.statement})"
-
-    def evaluate(self,environment):
-        # Evaluate the annotation and define the function in the environment
-        name, value = self.annotation.evaluate(environment)
-        function = AST_FUNCTION(self.name, self.params, self.statement)
-        function.memory[name] = value
-        function.evaluate(environment)
         
 #####################################################################################################################        
 #PARSER
@@ -586,6 +485,48 @@ class UPRM_EdgeParser():
     def p_expression_array_access(self, p):
         '''expression : expression '[' expression ']' '''
         p[0] = AST_ARRAY_ACCESS(p[1], p[3])  
+
+#######################################################################################################################
+#Memory
+class MemoryBudgetError(Exception):
+    pass
+class UndefinedFunctionError(NameError):
+    pass
+class WrongArgumentCountError(ValueError):
+    pass
+class UPRM_EdgeMemoryAwareObject:
+
+    def __init__(self):
+        self.memory_used = 0
+        self.budget = None
+
+    def setBudget(self, budget):
+        budget = budget.strip().lower()
+        
+        if budget.endswith('kb'):
+            self.budget = int(budget[:-2]) * 10**3
+        
+        elif budget.endswith('mb'):
+            self.budget = int(budget[:-2]) * 10**6
+        
+        elif budget.endswith('b'):
+            self.budget = int(budget[:-1])
+        
+        else:
+            raise ValueError("Invalid memory unit")
+
+    def isOnBudget(self, size):
+        if self.budget is None:
+            return True
+        required_memory = 4 * size
+        if self.memory_used + required_memory > self.budget:
+            return False
+        self.memory_used += required_memory
+        return True
+
+    def MemoryBudgetError(self):
+        raise MemoryBudgetError("exceed memory")
+
 #######################################################################################################################
 #INTERPRETER
 class HasReturned:
@@ -597,6 +538,7 @@ class UPRM_EdgeInterpreter:
     def __init__(self, ast):
         self.ast = ast
         self.environment = UPRM_EdgeEnvironment()
+        self.memory = UPRM_EdgeMemoryAwareObject()
 
     def run(self):
         return self.visit(self.ast, self.environment)
@@ -613,12 +555,10 @@ class UPRM_EdgeInterpreter:
     # Statements
     def visit_AST_STATEMENTS(self, node, environment):
         statement1 = self.visit(node.statement1, environment)
-        if statement1 is not None and isinstance(statement1, HasReturned):
-            if statement1.has_returned:
-                return statement1
-        statement2 = self.visit(node.statement2, environment)
-        return statement2
-        
+        if isinstance(statement1, HasReturned):
+            return statement1
+
+        return self.visit(node.statement2, environment)
 
     # Literals
     def visit_AST_LITERALS(self, node, environment):
@@ -700,7 +640,6 @@ class UPRM_EdgeInterpreter:
 
         else:
             raise ValueError(f"Unknown operator: {node.op}")
-    
     # Unary operations
     def visit_AST_UNARY(self, node, environment):
         value = self.visit(node.num, environment)
@@ -725,8 +664,8 @@ class UPRM_EdgeInterpreter:
         while self.visit(node.condition, environment):
             result = self.visit(node.statement, environment)
 
-        if result is not None and isinstance(result, HasReturned):
-            return result
+            if isinstance(result, HasReturned):
+                return result
 
     # For loop
     def visit_AST_FOR(self, node, environment):
@@ -746,13 +685,16 @@ class UPRM_EdgeInterpreter:
 
     # Function call
     def visit_AST_CALL(self, node, environment):
-        function = environment.lookup(node.name)
+        try:
+            function = environment.lookup(node.name)
+        except NameError as error:
+            raise UndefinedFunctionError(f"Undefined function {node.name}") from error
 
         if not isinstance(function, AST_FUNCTION):
-            raise ValueError(f"{node.name} is not a function")
+            raise UndefinedFunctionError(f"{node.name} is not a function")
 
         if len(node.args) != len(function.params):
-            raise ValueError(
+            raise WrongArgumentCountError(
                 f"Function {node.name} expects {len(function.params)} arguments, "
                 f"but got {len(node.args)}"
             )
@@ -761,20 +703,45 @@ class UPRM_EdgeInterpreter:
 
         for param, arg in zip(function.params, node.args):
             local_env.define(param, self.visit(arg, environment))
-    
-        result = self.visit(function.statement, local_env)
-        if isinstance(result, HasReturned):
-            return result.value
-        return None
+
+        # Save previous memory context
+        previous_memory = self.memory
+
+        try:
+            # Activate memory budget for this function call
+            if 'memory' in function.memory:
+                self.memory = UPRM_EdgeMemoryAwareObject()
+                self.memory.setBudget(function.memory['memory'])
+                self.memory.function_name = function.name
+
+            result = self.visit(function.statement, local_env)
+
+            if isinstance(result, HasReturned):
+                return result.value
+
+            return None
+
+        finally:
+            # Restore previous memory context
+            self.memory = previous_memory
 
     # Return
     def visit_AST_RETURN(self, node, environment):
-        has_returned = HasReturned(self.visit(node.value, environment))
-        return has_returned
+        value = self.visit(node.value, environment)
+        return HasReturned(value)
 
     # Array constructor
     def visit_AST_ARRAY_CONSTRUCTOR(self, node, environment):
         size = self.visit(node.size, environment)
+
+        if type(size) is not int or size < 0:
+            raise ValueError("Invalid array size")
+
+        if not self.memory.isOnBudget(size):
+            raise MemoryBudgetError(
+                f"Memory budget exceeded in function '{self.memory.function_name}'"
+            )
+
         return [None] * size
 
     # Array access
@@ -792,11 +759,11 @@ class UPRM_EdgeInterpreter:
 
     # Annotation
     def visit_AST_ANNOTATION(self, node, environment):
-        return (node.name, self.visit(node.value, environment))
+        return node.name, self.visit(node.value, environment)
 
     # Function with annotation
     def visit_AST_FUNCTION_WITH_ANNOTATION(self, node, environment):
-        name, value = self.visit(node.annotation, environment)
+        name, budget = self.visit(node.annotation, environment)
 
         function = AST_FUNCTION(
             node.name,
@@ -804,7 +771,7 @@ class UPRM_EdgeInterpreter:
             node.statement
         )
 
-        function.memory[name] = value
+        function.memory[name] = budget
         environment.define(function.name, function)
 
 #######################################################################################################################################
@@ -842,11 +809,27 @@ lexer.create()
 parser = UPRM_EdgeParser(lexer=lexer)
 
 try:
-    
     ast = parser.parse(content)
-    UPRM_EdgeInterpreter = UPRM_EdgeInterpreter(ast)
-    UPRM_EdgeInterpreter.run()
+    interpreter = UPRM_EdgeInterpreter(ast)
+    interpreter.run()
 
 except (lex.LexError, SyntaxError) as error:
-    print(error.args[0])
-    print ("Error: exiting with code 1")
+    print(str(error), file=sys.stderr)
+
+except MemoryBudgetError as error:
+    print("ERROR (memory budget exceeded)", flush=True)
+
+except ZeroDivisionError:
+    print("ERROR (division by zero)")
+
+except UndefinedFunctionError:
+    print("ERROR (undefined function)")
+
+except NameError:
+    print("ERROR (undefined variable)")
+
+except WrongArgumentCountError:
+    print("ERROR (wrong number of arguments)")
+
+except (ValueError, TypeError, IndexError) as error:
+    print(f"Error: {error}", file=sys.stderr)

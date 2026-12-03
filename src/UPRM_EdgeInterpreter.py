@@ -1,5 +1,7 @@
 from UPRM_EdgeASTNodes import *
 from UPRM_EdgeEnvironment import UPRM_EdgeEnvironment
+from UPRM_EdgeMemoryAwareObject import UPRM_EdgeMemoryAwareObject
+from UPRM_EdgeMemoryAwareObject import *
 
 class HasReturned:
     def __init__(self, value):
@@ -10,6 +12,7 @@ class UPRM_EdgeInterpreter:
     def __init__(self, ast):
         self.ast = ast
         self.environment = UPRM_EdgeEnvironment()
+        self.memory = UPRM_EdgeMemoryAwareObject()
 
     def run(self):
         return self.visit(self.ast, self.environment)
@@ -26,12 +29,10 @@ class UPRM_EdgeInterpreter:
     # Statements
     def visit_AST_STATEMENTS(self, node, environment):
         statement1 = self.visit(node.statement1, environment)
-        if statement1 is not None and isinstance(statement1, HasReturned):
-            if statement1.has_returned:
-                return statement1
-        statement2 = self.visit(node.statement2, environment)
-        return statement2
-        
+        if isinstance(statement1, HasReturned):
+            return statement1
+
+        return self.visit(node.statement2, environment)
 
     # Literals
     def visit_AST_LITERALS(self, node, environment):
@@ -137,8 +138,8 @@ class UPRM_EdgeInterpreter:
         while self.visit(node.condition, environment):
             result = self.visit(node.statement, environment)
 
-        if result is not None and isinstance(result, HasReturned):
-            return result
+            if isinstance(result, HasReturned):
+                return result
 
     # For loop
     def visit_AST_FOR(self, node, environment):
@@ -158,13 +159,16 @@ class UPRM_EdgeInterpreter:
 
     # Function call
     def visit_AST_CALL(self, node, environment):
-        function = environment.lookup(node.name)
+        try:
+            function = environment.lookup(node.name)
+        except NameError as error:
+            raise UndefinedFunctionError(f"Undefined function {node.name}") from error
 
         if not isinstance(function, AST_FUNCTION):
-            raise ValueError(f"{node.name} is not a function")
+            raise UndefinedFunctionError(f"{node.name} is not a function")
 
         if len(node.args) != len(function.params):
-            raise ValueError(
+            raise WrongArgumentCountError(
                 f"Function {node.name} expects {len(function.params)} arguments, "
                 f"but got {len(node.args)}"
             )
@@ -173,20 +177,45 @@ class UPRM_EdgeInterpreter:
 
         for param, arg in zip(function.params, node.args):
             local_env.define(param, self.visit(arg, environment))
-    
-        result = self.visit(function.statement, local_env)
-        if isinstance(result, HasReturned):
-            return result.value
-        return None
+
+        # Save previous memory context
+        previous_memory = self.memory
+
+        try:
+            # Activate memory budget for this function call
+            if 'memory' in function.memory:
+                self.memory = UPRM_EdgeMemoryAwareObject()
+                self.memory.setBudget(function.memory['memory'])
+                self.memory.function_name = function.name
+
+            result = self.visit(function.statement, local_env)
+
+            if isinstance(result, HasReturned):
+                return result.value
+
+            return None
+
+        finally:
+            # Restore previous memory context
+            self.memory = previous_memory
 
     # Return
     def visit_AST_RETURN(self, node, environment):
-        has_returned = HasReturned(self.visit(node.value, environment))
-        return has_returned
+        value = self.visit(node.value, environment)
+        return HasReturned(value)
 
     # Array constructor
     def visit_AST_ARRAY_CONSTRUCTOR(self, node, environment):
         size = self.visit(node.size, environment)
+
+        if type(size) is not int or size < 0:
+            raise ValueError("Invalid array size")
+
+        if not self.memory.isOnBudget(size):
+            raise MemoryBudgetError(
+                f"Memory budget exceeded in function '{self.memory.function_name}'"
+            )
+
         return [None] * size
 
     # Array access
@@ -204,11 +233,11 @@ class UPRM_EdgeInterpreter:
 
     # Annotation
     def visit_AST_ANNOTATION(self, node, environment):
-        return (node.name, self.visit(node.value, environment))
+        return node.name, self.visit(node.value, environment)
 
     # Function with annotation
     def visit_AST_FUNCTION_WITH_ANNOTATION(self, node, environment):
-        name, value = self.visit(node.annotation, environment)
+        name, budget = self.visit(node.annotation, environment)
 
         function = AST_FUNCTION(
             node.name,
@@ -216,5 +245,5 @@ class UPRM_EdgeInterpreter:
             node.statement
         )
 
-        function.memory[name] = value
+        function.memory[name] = budget
         environment.define(function.name, function)
