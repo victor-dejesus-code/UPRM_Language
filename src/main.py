@@ -137,6 +137,9 @@ class AST_LITERALS(ASTNode):
 
     def __repr__(self):
             return f"Literal(value- {self.value})"
+
+    def evaluate(self):
+        return self.value
     
 class AST_WHILE(ASTNode):
     def __init__(self, condition, statement):
