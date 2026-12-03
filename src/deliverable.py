@@ -42,11 +42,15 @@ class UPRM_EdgeLexer():
     def t_IDENTIFIER(self,t):
         r'[a-zA-Z_][a-zA-Z_0-9]*'
         t.type = self.keywords.get(t.value,'IDENTIFIER')    # checks keywords , if is not a keyword returns 'IDENTIFIER' as default
+        if t.type == 'TRUE':
+            t.value = True
+        elif t.type == 'FALSE':
+            t.value = False
         return t
     
     def t_MEMORY_SIZE(self, t):
         r'\d+\s*(b | kb | mb)'
-        return t
+        return t 
             
     # float definition that makes a python float
     def t_FLOAT(self, t):
@@ -62,6 +66,7 @@ class UPRM_EdgeLexer():
     # string definition
     def t_STRING(self , t):
         r'"[^"\n]*"'
+        t.value = t.value[1:-1]
         return t    
     # left bracket literal 
     def t_LBRACKET(self,t):
@@ -102,6 +107,7 @@ class UPRM_EdgeLexer():
              if not tok:
                  break
              print(tok)
+
 
 ########################################################################################################
 #AST NODES
